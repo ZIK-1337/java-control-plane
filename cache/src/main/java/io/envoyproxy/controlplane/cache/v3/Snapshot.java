@@ -5,6 +5,7 @@ import static io.envoyproxy.controlplane.cache.Resources.TYPE_URLS_TO_RESOURCE_T
 import com.google.auto.value.AutoValue;
 import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.Sets;
 import com.google.protobuf.Message;
 import io.envoyproxy.controlplane.cache.Resources;
 import io.envoyproxy.controlplane.cache.Resources.ResourceType;
@@ -34,28 +35,27 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
    * Returns a new {@link io.envoyproxy.controlplane.cache.v3.Snapshot} instance that is versioned uniformly across all
    * resources.
    *
-   * @param clusters     the cluster resources in this snapshot
-   * @param endpoints    the endpoint resources in this snapshot
-   * @param listeners    the listener resources in this snapshot
-   * @param routes       the route resources in this snapshot
-   * @param scopedRoutes the scopedRoute resources in this snapshot
-   * @param version      the version associated with all resources in this snapshot
+   * @param clusters  the cluster resources in this snapshot
+   * @param endpoints the endpoint resources in this snapshot
+   * @param listeners the listener resources in this snapshot
+   * @param routes    the route resources in this snapshot
+   * @param version   the version associated with all resources in this snapshot
    */
   public static Snapshot create(
       Iterable<Cluster> clusters,
       Iterable<ClusterLoadAssignment> endpoints,
       Iterable<Listener> listeners,
       Iterable<RouteConfiguration> routes,
-      Iterable<ScopedRouteConfiguration> scopedRoutes,
       Iterable<Secret> secrets,
       String version) {
 
-    return create(clusters, endpoints, listeners, routes, secrets, Collections.emptySet(), version);
+    return create(clusters, endpoints, listeners, routes, secrets,
+        Collections.emptySet(), Collections.emptySet(), version);
   }
 
   /**
    * Returns a new {@link io.envoyproxy.controlplane.cache.v3.Snapshot} instance that is versioned uniformly across all
-   * resources, including ECDS extension configs.
+   * resources, including extension configs and scoped routes.
    *
    * @param clusters         the cluster resources in this snapshot
    * @param endpoints        the endpoint resources in this snapshot
@@ -63,6 +63,7 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
    * @param routes           the route resources in this snapshot
    * @param secrets          the secret resources in this snapshot
    * @param extensionConfigs the ECDS extension config resources in this snapshot
+   * @param scopedRoutes     the SRDS scoped route resources in this snapshot
    * @param version          the version associated with all resources in this snapshot
    */
   public static Snapshot create(
@@ -72,39 +73,25 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
       Iterable<RouteConfiguration> routes,
       Iterable<Secret> secrets,
       Iterable<TypedExtensionConfig> extensionConfigs,
+      Iterable<ScopedRouteConfiguration> scopedRoutes,
       String version) {
 
-    return new AutoValue_Snapshot(
-        SnapshotResources
-            .create(generateSnapshotResourceIterable(clusters), version),
-        SnapshotResources
-            .create(generateSnapshotResourceIterable(endpoints), version),
-        SnapshotResources
-            .create(generateSnapshotResourceIterable(listeners), version),
-        SnapshotResources
-            .create(generateSnapshotResourceIterable(routes), version),
-        SnapshotResources
-            .create(generateSnapshotResourceIterable(scopedRoutes), version),
-        SnapshotResources
-            .create(generateSnapshotResourceIterable(secrets), version),
-        SnapshotResources
-            .create(generateSnapshotResourceIterable(extensionConfigs), version));
+    return create(clusters, version, endpoints, version, listeners, version, routes, version,
+        secrets, version, extensionConfigs, version, scopedRoutes, version);
   }
 
   /**
    * Returns a new {@link io.envoyproxy.controlplane.cache.v3.Snapshot} instance that has separate versions for each
    * resource type.
    *
-   * @param clusters            the cluster resources in this snapshot
-   * @param clustersVersion     the version of the cluster resources
-   * @param endpoints           the endpoint resources in this snapshot
-   * @param endpointsVersion    the version of the endpoint resources
-   * @param listeners           the listener resources in this snapshot
-   * @param listenersVersion    the version of the listener resources
-   * @param routes              the route resources in this snapshot
-   * @param routesVersion       the version of the route resources
-   * @param scopedRoutes        the route resources in this snapshot
-   * @param scopedRoutesVersion the version of the route resources
+   * @param clusters         the cluster resources in this snapshot
+   * @param clustersVersion  the version of the cluster resources
+   * @param endpoints        the endpoint resources in this snapshot
+   * @param endpointsVersion the version of the endpoint resources
+   * @param listeners        the listener resources in this snapshot
+   * @param listenersVersion the version of the listener resources
+   * @param routes           the route resources in this snapshot
+   * @param routesVersion    the version of the route resources
    */
   public static Snapshot create(
       Iterable<Cluster> clusters,
@@ -115,18 +102,16 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
       String listenersVersion,
       Iterable<RouteConfiguration> routes,
       String routesVersion,
-      Iterable<ScopedRouteConfiguration> scopedRoutes,
-      String scopedRoutesVersion,
       Iterable<Secret> secrets,
       String secretsVersion) {
 
     return create(clusters, clustersVersion, endpoints, endpointsVersion, listeners, listenersVersion,
-        routes, routesVersion, secrets, secretsVersion, Collections.emptySet(), "");
+        routes, routesVersion, secrets, secretsVersion, Collections.emptySet(), "", Collections.emptySet(), "");
   }
 
   /**
    * Returns a new {@link io.envoyproxy.controlplane.cache.v3.Snapshot} instance that has separate versions for each
-   * resource type, including ECDS extension configs.
+   * resource type, including extension configs and scoped routes.
    *
    * @param clusters                the cluster resources in this snapshot
    * @param clustersVersion         the version of the cluster resources
@@ -140,6 +125,8 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
    * @param secretsVersion          the version of the secret resources
    * @param extensionConfigs        the ECDS extension config resources in this snapshot
    * @param extensionConfigsVersion the version of the ECDS extension config resources
+   * @param scopedRoutes            the SRDS scoped route resources in this snapshot
+   * @param scopedRoutesVersion     the version of the SRDS scoped route resources
    */
   public static Snapshot create(
       Iterable<Cluster> clusters,
@@ -153,7 +140,9 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
       Iterable<Secret> secrets,
       String secretsVersion,
       Iterable<TypedExtensionConfig> extensionConfigs,
-      String extensionConfigsVersion) {
+      String extensionConfigsVersion,
+      Iterable<ScopedRouteConfiguration> scopedRoutes,
+      String scopedRoutesVersion) {
 
     // TODO(snowp): add a builder alternative
     return new AutoValue_Snapshot(
@@ -165,12 +154,12 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
             listenersVersion),
         SnapshotResources
             .create(generateSnapshotResourceIterable(routes), routesVersion),
-        SnapshotResources
-            .create(generateSnapshotResourceIterable(scopedRoutes), scopedRoutesVersion),
         SnapshotResources.create(generateSnapshotResourceIterable(secrets),
             secretsVersion),
         SnapshotResources.create(generateSnapshotResourceIterable(extensionConfigs),
-            extensionConfigsVersion));
+            extensionConfigsVersion),
+        SnapshotResources.create(generateSnapshotResourceIterable(scopedRoutes),
+            scopedRoutesVersion));
   }
 
   /**
@@ -194,7 +183,8 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
       final Iterable<RouteConfiguration> routes,
       final Iterable<Secret> secrets) {
 
-    return createWithContentHash(clusters, endpoints, listeners, routes, secrets, Collections.emptySet());
+    return createWithContentHash(clusters, endpoints, listeners, routes, secrets,
+        Collections.emptySet(), Collections.emptySet());
   }
 
   /**
@@ -210,6 +200,7 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
    * @param routes the route resources
    * @param secrets the secret resources
    * @param extensionConfigs the ECDS extension config resources
+   * @param scopedRoutes the SRDS scoped route resources
    * @return the snapshot
    */
   public static Snapshot createWithContentHash(
@@ -218,7 +209,8 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
       final Iterable<Listener> listeners,
       final Iterable<RouteConfiguration> routes,
       final Iterable<Secret> secrets,
-      final Iterable<TypedExtensionConfig> extensionConfigs) {
+      final Iterable<TypedExtensionConfig> extensionConfigs,
+      final Iterable<ScopedRouteConfiguration> scopedRoutes) {
 
     return new AutoValue_Snapshot(
         SnapshotResources.createWithContentHash(clusters),
@@ -226,7 +218,8 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
         SnapshotResources.createWithContentHash(listeners),
         SnapshotResources.createWithContentHash(routes),
         SnapshotResources.createWithContentHash(secrets),
-        SnapshotResources.createWithContentHash(extensionConfigs));
+        SnapshotResources.createWithContentHash(extensionConfigs),
+        SnapshotResources.createWithContentHash(scopedRoutes));
   }
 
   /**
@@ -236,7 +229,7 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
    */
   public static Snapshot createEmpty(String version) {
     return create(Collections.emptySet(), Collections.emptySet(),
-            Collections.emptySet(), Collections.emptySet(), Collections.emptySet(), Collections.emptySet(), version);
+            Collections.emptySet(), Collections.emptySet(), Collections.emptySet(), version);
   }
 
   /**
@@ -260,11 +253,6 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
   public abstract SnapshotResources<RouteConfiguration> routes();
 
   /**
-   * Returns all scoped route items in the SRDS payload.
-   */
-  public abstract SnapshotResources<ScopedRouteConfiguration> scopedRoutes();
-
-  /**
    * Returns all secret items in the SDS payload.
    */
   public abstract SnapshotResources<Secret> secrets();
@@ -275,8 +263,13 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
   public abstract SnapshotResources<TypedExtensionConfig> extensionConfigs();
 
   /**
+   * Returns all scoped route items in the SRDS payload.
+   */
+  public abstract SnapshotResources<ScopedRouteConfiguration> scopedRoutes();
+
+  /**
    * Asserts that all dependent resources are included in the snapshot. All EDS resources are listed by name in CDS
-   * resources, and all RDS resources are listed by name in LDS resources.
+   * resources, and all RDS resources are listed by name in LDS or SRDS resources.
    *
    * <p>Note that clusters and listeners are requested without name references, so Envoy will accept the snapshot list
    * of clusters as-is, even if it does not match all references found in xDS.
@@ -292,17 +285,13 @@ public abstract class Snapshot extends io.envoyproxy.controlplane.cache.Snapshot
 
     Set<String> listenerRouteRefs =
         Resources.getResourceReferences(listeners().versionedResources().values());
+    Set<String> scopedRouteRefs =
+        Resources.getResourceReferences(scopedRoutes().versionedResources().values());
 
-    ensureAllResourceNamesExist(Resources.V3.LISTENER_TYPE_URL, Resources.V3.ROUTE_TYPE_URL,
-        listenerRouteRefs, routes().versionedResources());
-
-    Set<String> srdsRefs = Resources.getResourceReferences(scopedRoutes().versionedResources().values());
-    ensureAllResourceNamesExist(
-        Resources.V3.SCOPED_ROUTE_TYPE_URL,
-        Resources.V3.ROUTE_TYPE_URL,
-        srdsRefs,
-        routes().versionedResources()
-    );
+    String routeSources = scopedRouteRefs.isEmpty() ? Resources.V3.LISTENER_TYPE_URL
+        : Resources.V3.LISTENER_TYPE_URL + " or " + Resources.V3.SCOPED_ROUTE_TYPE_URL;
+    ensureAllResourceNamesExist(routeSources, Resources.V3.ROUTE_TYPE_URL,
+        Sets.union(listenerRouteRefs, scopedRouteRefs), routes().versionedResources());
   }
 
   /**

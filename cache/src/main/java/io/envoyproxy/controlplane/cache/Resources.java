@@ -225,14 +225,6 @@ public class Resources {
                   && !isNullOrEmpty(config.getRds().getRouteConfigName())) {
                 refs.add(config.getRds().getRouteConfigName());
               }
-              if (config.getRouteSpecifierCase() == RouteSpecifierCase.SCOPED_ROUTES) {
-                if (config.getScopedRoutes().hasScopedRouteConfigurationsList()) {
-                  for (ScopedRouteConfiguration s :
-                      config.getScopedRoutes().getScopedRouteConfigurationsList().getScopedRouteConfigurationsList()) {
-                    refs.add(s.getRouteConfigurationName());
-                  }
-                }
-              }
             } catch (InvalidProtocolBufferException e) {
               LOGGER.error(
                   "Failed to convert v3 HTTP connection manager config struct into protobuf "

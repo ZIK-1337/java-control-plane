@@ -46,8 +46,10 @@ public class SnapshotTest {
       LISTENER = TestResources.createListener(ADS, false, V3, V3, LISTENER_NAME, LISTENER_PORT, ROUTE_NAME);
   private static final RouteConfiguration ROUTE = TestResources.createRoute(ROUTE_NAME,
       CLUSTER_NAME);
-  private static final ScopedRouteConfiguration SCOPED_ROUTE = TestResources.createScopedRoute(SCOPED_ROUTE_NAME,
-      ROUTE_NAME);
+  private static final RouteConfiguration SECOND_ROUTE =
+      TestResources.createRoute("route1", CLUSTER_NAME);
+  private static final ScopedRouteConfiguration SCOPED_ROUTE =
+      TestResources.createScopedRoute(SCOPED_ROUTE_NAME, SECOND_ROUTE.getName());
   private static final Secret SECRET = TestResources.createSecret(SECRET_NAME);
   private static final TypedExtensionConfig
       EXTENSION_CONFIG = TestResources.createExtensionConfig(EXTENSION_CONFIG_NAME);
@@ -61,7 +63,6 @@ public class SnapshotTest {
         ImmutableList.of(ENDPOINT),
         ImmutableList.of(LISTENER),
         ImmutableList.of(ROUTE),
-        ImmutableList.of(SCOPED_ROUTE),
         ImmutableList.of(SECRET),
         version);
 
@@ -81,15 +82,13 @@ public class SnapshotTest {
         .containsEntry(ROUTE_NAME, ROUTE)
         .hasSize(1);
 
-    assertThat(snapshot.scopedRoutes().resources())
-        .containsEntry(SCOPED_ROUTE_NAME, SCOPED_ROUTE)
-        .hasSize(1);
+    assertThat(snapshot.extensionConfigs().resources()).isEmpty();
+    assertThat(snapshot.scopedRoutes().resources()).isEmpty();
 
     assertThat(snapshot.clusters().version()).isEqualTo(version);
     assertThat(snapshot.endpoints().version()).isEqualTo(version);
     assertThat(snapshot.listeners().version()).isEqualTo(version);
     assertThat(snapshot.routes().version()).isEqualTo(version);
-    assertThat(snapshot.scopedRoutes().version()).isEqualTo(version);
   }
 
   @Test
@@ -98,7 +97,6 @@ public class SnapshotTest {
     final String endpointsVersion = UUID.randomUUID().toString();
     final String listenersVersion = UUID.randomUUID().toString();
     final String routesVersion = UUID.randomUUID().toString();
-    final String scopedRoutesVersion = UUID.randomUUID().toString();
     final String secretsVersion = UUID.randomUUID().toString();
 
     Snapshot snapshot = Snapshot.create(
@@ -106,7 +104,6 @@ public class SnapshotTest {
         ImmutableList.of(ENDPOINT), endpointsVersion,
         ImmutableList.of(LISTENER), listenersVersion,
         ImmutableList.of(ROUTE), routesVersion,
-        ImmutableList.of(SCOPED_ROUTE), scopedRoutesVersion,
         ImmutableList.of(SECRET), secretsVersion
     );
 
@@ -126,28 +123,27 @@ public class SnapshotTest {
         .containsEntry(ROUTE_NAME, ROUTE)
         .hasSize(1);
 
-    assertThat(snapshot.scopedRoutes().resources())
-        .containsEntry(SCOPED_ROUTE_NAME, SCOPED_ROUTE)
-        .hasSize(1);
+    assertThat(snapshot.extensionConfigs().resources()).isEmpty();
+    assertThat(snapshot.scopedRoutes().resources()).isEmpty();
 
     assertThat(snapshot.clusters().version()).isEqualTo(clustersVersion);
     assertThat(snapshot.endpoints().version()).isEqualTo(endpointsVersion);
     assertThat(snapshot.listeners().version()).isEqualTo(listenersVersion);
     assertThat(snapshot.routes().version()).isEqualTo(routesVersion);
-    assertThat(snapshot.scopedRoutes().version()).isEqualTo(scopedRoutesVersion);
   }
 
   @Test
-  public void createSetsExtensionConfigsCorrectly() {
+  public void createSetsExtensionConfigsAndScopedRoutes() throws SnapshotConsistencyException {
     final String version = UUID.randomUUID().toString();
 
     Snapshot snapshot = Snapshot.create(
         ImmutableList.of(CLUSTER),
         ImmutableList.of(ENDPOINT),
         ImmutableList.of(LISTENER),
-        ImmutableList.of(ROUTE),
+        ImmutableList.of(ROUTE, SECOND_ROUTE),
         ImmutableList.of(SECRET),
         ImmutableList.of(EXTENSION_CONFIG),
+        ImmutableList.of(SCOPED_ROUTE),
         version);
 
     assertThat(snapshot.extensionConfigs().resources())
@@ -160,33 +156,44 @@ public class SnapshotTest {
         .hasSize(1);
     assertThat(snapshot.version(EXTENSION_CONFIG_TYPE_URL)).isEqualTo(version);
 
-    // The legacy create overload leaves the ECDS payload empty.
-    Snapshot withoutEcds = Snapshot.create(
-        ImmutableList.of(CLUSTER),
-        ImmutableList.of(ENDPOINT),
-        ImmutableList.of(LISTENER),
-        ImmutableList.of(ROUTE),
-        ImmutableList.of(SECRET),
-        version);
-    assertThat(withoutEcds.extensionConfigs().resources()).isEmpty();
+    assertThat(snapshot.scopedRoutes().resources())
+        .containsEntry(SCOPED_ROUTE_NAME, SCOPED_ROUTE)
+        .hasSize(1);
+    assertThat(snapshot.scopedRoutes().version()).isEqualTo(version);
+
+    assertThat(snapshot.resources(SCOPED_ROUTE_TYPE_URL))
+        .containsEntry(SCOPED_ROUTE_NAME, VersionedResource.create(SCOPED_ROUTE))
+        .hasSize(1);
+    assertThat(snapshot.version(SCOPED_ROUTE_TYPE_URL)).isEqualTo(version);
+    snapshot.ensureConsistent();
   }
 
   @Test
-  public void createSeparateVersionsSetsExtensionConfigsCorrectly() {
+  public void scopedRoutesAndExtensionConfigsHaveIndependentVersions()
+      throws SnapshotConsistencyException {
     final String extensionConfigsVersion = UUID.randomUUID().toString();
+    final String scopedRoutesVersion = UUID.randomUUID().toString();
 
     Snapshot snapshot = Snapshot.create(
         ImmutableList.of(CLUSTER), UUID.randomUUID().toString(),
         ImmutableList.of(ENDPOINT), UUID.randomUUID().toString(),
-        ImmutableList.of(LISTENER), UUID.randomUUID().toString(),
-        ImmutableList.of(ROUTE), UUID.randomUUID().toString(),
+        ImmutableList.of(), UUID.randomUUID().toString(),
+        ImmutableList.of(SECOND_ROUTE), UUID.randomUUID().toString(),
         ImmutableList.of(SECRET), UUID.randomUUID().toString(),
-        ImmutableList.of(EXTENSION_CONFIG), extensionConfigsVersion);
+        ImmutableList.of(EXTENSION_CONFIG), extensionConfigsVersion,
+        ImmutableList.of(SCOPED_ROUTE), scopedRoutesVersion);
 
     assertThat(snapshot.extensionConfigs().resources())
         .containsEntry(EXTENSION_CONFIG_NAME, EXTENSION_CONFIG)
         .hasSize(1);
     assertThat(snapshot.extensionConfigs().version()).isEqualTo(extensionConfigsVersion);
+    assertThat(snapshot.version(EXTENSION_CONFIG_TYPE_URL)).isEqualTo(extensionConfigsVersion);
+    assertThat(snapshot.scopedRoutes().resources())
+        .containsEntry(SCOPED_ROUTE_NAME, SCOPED_ROUTE)
+        .hasSize(1);
+    assertThat(snapshot.scopedRoutes().version()).isEqualTo(scopedRoutesVersion);
+    assertThat(snapshot.version(SCOPED_ROUTE_TYPE_URL)).isEqualTo(scopedRoutesVersion);
+    snapshot.ensureConsistent();
   }
 
   @Test
@@ -197,7 +204,6 @@ public class SnapshotTest {
         ImmutableList.of(ENDPOINT),
         ImmutableList.of(LISTENER),
         ImmutableList.of(ROUTE),
-        ImmutableList.of(SCOPED_ROUTE),
         ImmutableList.of(SECRET),
         UUID.randomUUID().toString());
 
@@ -221,10 +227,6 @@ public class SnapshotTest {
         .containsEntry(ROUTE_NAME, VersionedResource.create(ROUTE))
         .hasSize(1);
 
-    assertThat(snapshot.resources(SCOPED_ROUTE_TYPE_URL))
-        .containsEntry(SCOPED_ROUTE_NAME, VersionedResource.create(SCOPED_ROUTE))
-        .hasSize(1);
-
     String nullString = null;
     assertThat(snapshot.resources(nullString)).isEmpty();
     assertThat(snapshot.resources("")).isEmpty();
@@ -240,7 +242,6 @@ public class SnapshotTest {
         ImmutableList.of(ENDPOINT),
         ImmutableList.of(LISTENER),
         ImmutableList.of(ROUTE),
-        ImmutableList.of(SCOPED_ROUTE),
         ImmutableList.of(SECRET),
         version);
 
@@ -248,7 +249,6 @@ public class SnapshotTest {
     assertThat(snapshot.version(ENDPOINT_TYPE_URL)).isEqualTo(version);
     assertThat(snapshot.version(LISTENER_TYPE_URL)).isEqualTo(version);
     assertThat(snapshot.version(ROUTE_TYPE_URL)).isEqualTo(version);
-    assertThat(snapshot.version(SCOPED_ROUTE_TYPE_URL)).isEqualTo(version);
 
     String nullString = null;
     assertThat(snapshot.resources(nullString)).isEmpty();
@@ -264,11 +264,28 @@ public class SnapshotTest {
         ImmutableList.of(ENDPOINT),
         ImmutableList.of(LISTENER),
         ImmutableList.of(ROUTE),
-        ImmutableList.of(SCOPED_ROUTE),
         ImmutableList.of(SECRET),
         UUID.randomUUID().toString());
 
     snapshot.ensureConsistent();
+  }
+
+  @Test
+  public void ensureConsistentThrowsIfRouteReferencedByScopeIsMissing() {
+    Snapshot snapshot = Snapshot.create(
+        ImmutableList.of(CLUSTER),
+        ImmutableList.of(ENDPOINT),
+        ImmutableList.of(LISTENER),
+        ImmutableList.of(ROUTE),
+        ImmutableList.of(SECRET),
+        ImmutableList.of(),
+        ImmutableList.of(SCOPED_ROUTE),
+        "1");
+
+    assertThatThrownBy(snapshot::ensureConsistent)
+        .isInstanceOf(SnapshotConsistencyException.class)
+        .hasMessageContaining(SCOPED_ROUTE_TYPE_URL)
+        .hasMessageContaining(SCOPED_ROUTE.getRouteConfigurationName());
   }
 
   @Test
@@ -278,7 +295,6 @@ public class SnapshotTest {
         ImmutableList.of(),
         ImmutableList.of(LISTENER),
         ImmutableList.of(ROUTE),
-        ImmutableList.of(SCOPED_ROUTE),
         ImmutableList.of(SECRET),
         UUID.randomUUID().toString());
 
@@ -295,7 +311,6 @@ public class SnapshotTest {
         ImmutableList.of(ENDPOINT),
         ImmutableList.of(LISTENER),
         ImmutableList.of(),
-        ImmutableList.of(SCOPED_ROUTE),
         ImmutableList.of(SECRET),
         UUID.randomUUID().toString());
 
@@ -318,7 +333,6 @@ public class SnapshotTest {
         ImmutableList.of(TestResources.createEndpoint(otherClusterName, ENDPOINT_PORT)),
         ImmutableList.of(LISTENER),
         ImmutableList.of(ROUTE),
-        ImmutableList.of(SCOPED_ROUTE),
         ImmutableList.of(SECRET),
         UUID.randomUUID().toString());
 
@@ -336,7 +350,6 @@ public class SnapshotTest {
         ImmutableList.of(ENDPOINT),
         ImmutableList.of(LISTENER),
         ImmutableList.of(TestResources.createRoute(otherRouteName, CLUSTER_NAME)),
-        ImmutableList.of(SCOPED_ROUTE),
         ImmutableList.of(SECRET),
         UUID.randomUUID().toString());
 

@@ -68,8 +68,9 @@ public class V3DiscoveryServerAdsAllowDefaultEmptyEdsIT {
               ImmutableList.of(endpoint),
               ImmutableList.of(listener),
               ImmutableList.of(route),
-              ImmutableList.of(scopedRoute),
               ImmutableList.of(),
+              ImmutableList.of(),
+              ImmutableList.of(scopedRoute),
               "1");
 
           cache.setSnapshot(GROUP, snapshot);

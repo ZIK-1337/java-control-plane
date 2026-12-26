@@ -233,7 +233,7 @@ public class V3DiscoveryServerTest {
           break;
         case Resources.V3.SCOPED_ROUTE_TYPE_URL:
           requestObserver = scopedRouteStub.streamScopedRoutes(responseObserver);
-          discoveryRequestBuilder.addResourceNames(ROUTE_NAME);
+          discoveryRequestBuilder.addResourceNames(SCOPED_ROUTE_NAME);
           break;
         case Resources.V3.SECRET_TYPE_URL:
           requestObserver = secretStub.streamSecrets(responseObserver);
@@ -623,7 +623,7 @@ public class V3DiscoveryServerTest {
 
     requestObserver.onNext(DiscoveryRequest.newBuilder()
         .setNode(NODE)
-        .setResponseNonce("3")
+        .setResponseNonce("4")
         .setTypeUrl(Resources.V3.SCOPED_ROUTE_TYPE_URL)
         .addResourceNames(SCOPED_ROUTE_NAME)
         .setVersionInfo(VERSION)
@@ -631,7 +631,7 @@ public class V3DiscoveryServerTest {
 
     requestObserver.onNext(DiscoveryRequest.newBuilder()
         .setNode(NODE)
-        .setResponseNonce("4")
+        .setResponseNonce("5")
         .setTypeUrl(Resources.V3.SECRET_TYPE_URL)
         .addResourceNames(SECRET_NAME)
         .setVersionInfo(VERSION)
@@ -639,7 +639,7 @@ public class V3DiscoveryServerTest {
 
     requestObserver.onNext(DiscoveryRequest.newBuilder()
         .setNode(NODE)
-        .setResponseNonce("5")
+        .setResponseNonce("6")
         .setTypeUrl(Resources.V3.EXTENSION_CONFIG_TYPE_URL)
         .addResourceNames(EXTENSION_CONFIG_NAME)
         .setVersionInfo(VERSION)

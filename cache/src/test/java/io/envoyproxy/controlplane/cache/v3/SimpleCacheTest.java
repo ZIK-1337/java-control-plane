@@ -12,6 +12,7 @@ import io.envoyproxy.controlplane.cache.NodeGroup;
 import io.envoyproxy.controlplane.cache.Resources;
 import io.envoyproxy.controlplane.cache.Response;
 import io.envoyproxy.controlplane.cache.StatusInfo;
+import io.envoyproxy.controlplane.cache.TestResources;
 import io.envoyproxy.controlplane.cache.VersionedResource;
 import io.envoyproxy.controlplane.cache.Watch;
 import io.envoyproxy.controlplane.cache.XdsRequest;
@@ -21,7 +22,6 @@ import io.envoyproxy.envoy.config.core.v3.TypedExtensionConfig;
 import io.envoyproxy.envoy.config.endpoint.v3.ClusterLoadAssignment;
 import io.envoyproxy.envoy.config.listener.v3.Listener;
 import io.envoyproxy.envoy.config.route.v3.RouteConfiguration;
-import io.envoyproxy.envoy.config.route.v3.ScopedRouteConfiguration;
 import io.envoyproxy.envoy.extensions.transport_sockets.tls.v3.Secret;
 import io.envoyproxy.envoy.service.discovery.v3.DiscoveryRequest;
 import java.util.Collections;
@@ -54,9 +54,9 @@ public class SimpleCacheTest {
       ImmutableList.of(ClusterLoadAssignment.getDefaultInstance()),
       ImmutableList.of(Listener.newBuilder().setName(LISTENER_NAME).build()),
       ImmutableList.of(RouteConfiguration.newBuilder().setName(ROUTE_NAME).build()),
-      ImmutableList.of(ScopedRouteConfiguration.newBuilder().setName(SCOPED_ROUTE_NAME).build()),
       ImmutableList.of(Secret.newBuilder().setName(SECRET_NAME).build()),
       ImmutableList.of(TypedExtensionConfig.newBuilder().setName(EXTENSION_CONFIG_NAME).build()),
+      ImmutableList.of(TestResources.createScopedRoute(SCOPED_ROUTE_NAME, ROUTE_NAME)),
       VERSION1);
 
   private static final Snapshot SNAPSHOT2 = Snapshot.create(
@@ -64,9 +64,9 @@ public class SimpleCacheTest {
       ImmutableList.of(ClusterLoadAssignment.getDefaultInstance()),
       ImmutableList.of(Listener.newBuilder().setName(LISTENER_NAME).build()),
       ImmutableList.of(RouteConfiguration.newBuilder().setName(ROUTE_NAME).build()),
-      ImmutableList.of(ScopedRouteConfiguration.newBuilder().setName(SCOPED_ROUTE_NAME).build()),
       ImmutableList.of(Secret.newBuilder().setName(SECRET_NAME).build()),
       ImmutableList.of(TypedExtensionConfig.newBuilder().setName(EXTENSION_CONFIG_NAME).build()),
+      ImmutableList.of(TestResources.createScopedRoute(SCOPED_ROUTE_NAME, ROUTE_NAME)),
       VERSION2);
 
   private static final Snapshot MULTIPLE_RESOURCES_SNAPSHOT2 = Snapshot.create(
@@ -76,9 +76,9 @@ public class SimpleCacheTest {
           ClusterLoadAssignment.newBuilder().setClusterName(SECONDARY_CLUSTER_NAME).build()),
       ImmutableList.of(Listener.newBuilder().setName(LISTENER_NAME).build()),
       ImmutableList.of(RouteConfiguration.newBuilder().setName(ROUTE_NAME).build()),
-      ImmutableList.of(ScopedRouteConfiguration.newBuilder().setName(SCOPED_ROUTE_NAME).build()),
       ImmutableList.of(Secret.newBuilder().setName(SECRET_NAME).build()),
       ImmutableList.of(TypedExtensionConfig.newBuilder().setName(EXTENSION_CONFIG_NAME).build()),
+      ImmutableList.of(TestResources.createScopedRoute(SCOPED_ROUTE_NAME, ROUTE_NAME)),
       VERSION2);
 
   private static void assertThatWatchIsOpenWithNoResponses(WatchAndTracker watchAndTracker) {
@@ -472,9 +472,7 @@ public class SimpleCacheTest {
   @Test
   public void watchIsLeftOpenIfNotRespondedImmediately() {
     SimpleCache<String> cache = new SimpleCache<>(new SingleNodeGroup());
-    cache.setSnapshot(SingleNodeGroup.GROUP, Snapshot.create(
-        ImmutableList.of(), ImmutableList.of(), ImmutableList.of(), ImmutableList.of(), ImmutableList.of(),
-        ImmutableList.of(), VERSION1));
+    cache.setSnapshot(SingleNodeGroup.GROUP, Snapshot.createEmpty(VERSION1));
 
     ResponseTracker responseTracker = new ResponseTracker();
     Watch watch = cache.createWatch(

@@ -200,9 +200,11 @@ public class V3DiscoveryServerAdsWarmingClusterIT {
         "2",
         ImmutableList.of(route),
         "2",
-        ImmutableList.of(scopedRoute),
+        ImmutableList.of(),
         "2",
         ImmutableList.of(),
+        "2",
+        ImmutableList.of(scopedRoute),
         "2");
   }
 

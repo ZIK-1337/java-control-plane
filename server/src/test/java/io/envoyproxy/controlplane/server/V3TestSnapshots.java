@@ -39,8 +39,9 @@ class V3TestSnapshots {
         ImmutableList.of(endpoint),
         ImmutableList.of(listener),
         ImmutableList.of(route),
-        ImmutableList.of(scopedRoute),
         ImmutableList.of(),
+        ImmutableList.of(),
+        ImmutableList.of(scopedRoute),
         version);
   }
 
@@ -86,8 +87,9 @@ class V3TestSnapshots {
         ImmutableList.of(),
         ImmutableList.of(listener),
         ImmutableList.of(route),
-        ImmutableList.of(scopedRoute),
         ImmutableList.of(),
+        ImmutableList.of(),
+        ImmutableList.of(scopedRoute),
         version);
   }
 

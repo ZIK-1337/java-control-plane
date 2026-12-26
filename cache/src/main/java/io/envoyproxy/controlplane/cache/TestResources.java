@@ -236,12 +236,14 @@ public class TestResources {
   /**
    * Returns a new test v3 scoped route.
    *
-   * @param scppedRouteName name of the new scoped route
+   * @param scopedRouteName name of the new scoped route
    * @param routeName name of the route that is associated with this scoped route
    */
-  public static ScopedRouteConfiguration createScopedRoute(String scppedRouteName, String routeName) {
+  public static ScopedRouteConfiguration createScopedRoute(String scopedRouteName, String routeName) {
     return ScopedRouteConfiguration.newBuilder()
-        .setName(scppedRouteName)
+        .setName(scopedRouteName)
+        .setKey(ScopedRouteConfiguration.Key.newBuilder()
+            .addFragments(ScopedRouteConfiguration.Key.Fragment.newBuilder().setStringKey(scopedRouteName)))
         .setRouteConfigurationName(routeName)
         .build();
   }

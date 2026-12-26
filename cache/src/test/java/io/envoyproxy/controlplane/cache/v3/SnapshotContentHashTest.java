@@ -15,6 +15,7 @@ import io.envoyproxy.controlplane.cache.DeltaResponse;
 import io.envoyproxy.controlplane.cache.DeltaXdsRequest;
 import io.envoyproxy.controlplane.cache.Resources.ResourceType;
 import io.envoyproxy.controlplane.cache.Response;
+import io.envoyproxy.controlplane.cache.TestResources;
 import io.envoyproxy.controlplane.cache.VersionedResource;
 import io.envoyproxy.controlplane.cache.XdsRequest;
 import io.envoyproxy.envoy.config.cluster.v3.Cluster;
@@ -24,6 +25,7 @@ import io.envoyproxy.envoy.config.core.v3.TypedExtensionConfig;
 import io.envoyproxy.envoy.config.endpoint.v3.ClusterLoadAssignment;
 import io.envoyproxy.envoy.config.listener.v3.Listener;
 import io.envoyproxy.envoy.config.route.v3.RouteConfiguration;
+import io.envoyproxy.envoy.config.route.v3.ScopedRouteConfiguration;
 import io.envoyproxy.envoy.extensions.transport_sockets.tls.v3.Secret;
 import io.envoyproxy.envoy.service.discovery.v3.DeltaDiscoveryRequest;
 import io.envoyproxy.envoy.service.discovery.v3.DiscoveryRequest;
@@ -46,12 +48,14 @@ public class SnapshotContentHashTest {
       ImmutableList.of(Secret.newBuilder().setName("secret").build());
   private static final List<TypedExtensionConfig> EXTENSIONS =
       ImmutableList.of(TypedExtensionConfig.newBuilder().setName("extension").build());
+  private static final List<ScopedRouteConfiguration> SCOPED_ROUTES =
+      ImmutableList.of(TestResources.createScopedRoute("scope", "routes"));
 
   // Every resource type must survive snapshot creation and receive a content-based version.
   @Test
   public void snapshotPreservesAllResourceTypesAndHashesTheirContent() {
-    final Snapshot snapshot =
-        Snapshot.createWithContentHash(CLUSTERS, ENDPOINTS, LISTENERS, ROUTES, SECRETS, EXTENSIONS);
+    final Snapshot snapshot = Snapshot.createWithContentHash(
+        CLUSTERS, ENDPOINTS, LISTENERS, ROUTES, SECRETS, EXTENSIONS, SCOPED_ROUTES);
     assertThat(snapshot.clusters().resources())
         .containsExactlyEntriesOf(ImmutableMap.of("foo", FOO));
     assertThat(snapshot.endpoints().resources())
@@ -64,6 +68,8 @@ public class SnapshotContentHashTest {
         .containsExactlyEntriesOf(ImmutableMap.of("secret", SECRETS.get(0)));
     assertThat(snapshot.extensionConfigs().resources())
         .containsExactlyEntriesOf(ImmutableMap.of("extension", EXTENSIONS.get(0)));
+    assertThat(snapshot.scopedRoutes().resources())
+        .containsExactlyEntriesOf(ImmutableMap.of("scope", SCOPED_ROUTES.get(0)));
     for (final ResourceType type : ResourceType.values()) {
       for (final VersionedResource<?> resource : snapshot.versionedResources(type).values()) {
         assertThat(resource.version())
@@ -72,18 +78,18 @@ public class SnapshotContentHashTest {
     }
   }
 
-  // Omitting extension configs must leave the other resource types and their versions unchanged.
+  // Omitting extension configs and scoped routes must preserve the other resources and versions.
   @Test
-  public void overloadWithoutExtensionsPreservesOtherResourceTypes() {
-    final Snapshot withoutExtensions = snapshot(CLUSTERS, ENDPOINTS);
-    final Snapshot withExtensions =
-        Snapshot.createWithContentHash(CLUSTERS, ENDPOINTS, LISTENERS, ROUTES, SECRETS, EXTENSIONS);
-    assertThat(withoutExtensions.extensionConfigs().resources()).isEmpty();
+  public void overloadWithoutExtensionsAndScopedRoutesPreservesOtherResourceTypes() {
+    final Snapshot basic = snapshot(CLUSTERS, ENDPOINTS);
+    final Snapshot full = Snapshot.createWithContentHash(
+        CLUSTERS, ENDPOINTS, LISTENERS, ROUTES, SECRETS, EXTENSIONS, SCOPED_ROUTES);
+    assertThat(basic.extensionConfigs().resources()).isEmpty();
+    assertThat(basic.scopedRoutes().resources()).isEmpty();
     for (final ResourceType type : ResourceType.values()) {
-      if (type != ResourceType.EXTENSION_CONFIG) {
-        assertThat(withoutExtensions.versionedResources(type))
-            .isEqualTo(withExtensions.versionedResources(type));
-        assertThat(withoutExtensions.version(type)).isEqualTo(withExtensions.version(type));
+      if (type != ResourceType.EXTENSION_CONFIG && type != ResourceType.SCOPED_ROUTE) {
+        assertThat(basic.versionedResources(type)).isEqualTo(full.versionedResources(type));
+        assertThat(basic.version(type)).isEqualTo(full.version(type));
       }
     }
   }

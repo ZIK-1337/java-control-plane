@@ -115,6 +115,7 @@ public class V3DiscoveryServerAdsDeltaReconnectIT {
         prefix + "Listener",
         10000,
         prefix + "Route",
+        prefix + "ScopedRoute",
         version);
   }
 
